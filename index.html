@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DuckClient</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      height: 100vh;
+      background: linear-gradient(135deg, #0a0e1a 0%, #1a1d2e 100%);
+      color: #fff;
+      overflow: hidden;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 240px;
+      right: 0;
+      height: 60px;
+      background: rgba(15, 18, 28, 0.95);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 0 30px;
+      z-index: 99;
+    }
+
+    .account-dropdown {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 16px;
+      background: rgba(30, 35, 50, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .account-dropdown:hover {
+      background: rgba(40, 45, 65, 0.7);
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .account-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .account-name {
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .dropdown-arrow {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.5);
+      transition: transform 0.2s ease;
+    }
+
+    .account-dropdown.open .dropdown-arrow {
+      transform: rotate(180deg);
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      min-width: 200px;
+      background: rgba(20, 23, 35, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 8px;
+      display: none;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .dropdown-menu.show {
+      display: block;
+    }
+
+    .dropdown-item {
+      padding: 10px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s ease;
+    }
+
+    .dropdown-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 240px;
+      height: 100vh;
+      background: rgba(15, 18, 28, 0.95);
+      backdrop-filter: blur(20px);
+      border-right: 1px solid rgba(255, 255, 255, 0.05);
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .logo {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 40px;
+      color: #5865f2;
+      text-align: center;
+      padding-bottom: 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .nav-item {
+      padding: 14px 18px;
+      margin-bottom: 8px;
+      background: rgba(30, 35, 50, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.6);
+      transition: all 0.2s ease;
+    }
+
+    .nav-item:hover {
+      background: rgba(40, 45, 65, 0.5);
+      color: rgba(255, 255, 255, 0.9);
+      border-color: rgba(255, 255, 255, 0.1);
+      transform: translateX(4px);
+    }
+
+    .nav-item.active {
+      background: linear-gradient(135deg, #5865f2, #4752c4);
+      color: white;
+      border-color: #5865f2;
+      box-shadow: 0 4px 15px rgba(88, 101, 242, 0.3);
+    }
+
+    /* Main Content */
+    .main-content {
+      margin-left: 240px;
+      margin-top: 60px;
+      height: calc(100vh - 60px);
+      padding: 40px;
+      overflow-y: auto;
+    }
+
+    .main-content::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .main-content::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .main-content::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+    }
+
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Home Tab */
+    .home-grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 30px;
+      max-width: 1400px;
+    }
+
+    .profile-card {
+      background: rgba(30, 35, 50, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 30px;
+      text-align: center;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+      height: fit-content;
+    }
+
+    .skin-viewer {
+      width: 240px;
+      height: 300px;
+      margin: 0 auto 20px;
+      background: linear-gradient(135deg, #2a2e45, #1a1d2e);
+      border-radius: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      position: relative;
+      cursor: grab;
+    }
+
+    .skin-viewer:active {
+      cursor: grabbing;
+    }
+
+    #skin-canvas {
+      width: 100%;
+      height: 100%;
+    }
+
+    .username {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .user-stats {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.5);
+      margin-bottom: 15px;
+    }
+
+    .launch-section {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .version-selector {
+      background: rgba(30, 35, 50, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .selector-label {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .version-dropdown {
+      width: 100%;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .version-dropdown:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .version-dropdown:focus {
+      outline: none;
+      border-color: #5865f2;
+    }
+
+    .play-button {
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(135deg, #5865f2, #4752c4);
+      border: none;
+      border-radius: 10px;
+      font-size: 18px;
+      font-weight: 600;
+      color: white;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(88, 101, 242, 0.4);
+      transition: all 0.2s ease;
+    }
+
+    .play-button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(88, 101, 242, 0.6);
+    }
+
+    .play-button:active {
+      transform: translateY(0);
+    }
+
+    .server-quick-launch {
+      background: rgba(30, 35, 50, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .server-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .server-btn {
+      padding: 14px;
+      background: rgba(40, 45, 65, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+
+    .server-btn:hover {
+      background: rgba(50, 55, 75, 0.8);
+      border-color: rgba(255, 255, 255, 0.2);
+      transform: translateY(-2px);
+    }
+
+    .server-name {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .server-status {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    /* Settings Grid */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+      max-width: 1200px;
+    }
+
+    .setting-card {
+      background: rgba(30, 35, 50, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 24px;
+    }
+
+    .setting-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
+
+    .setting-label {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .setting-description {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.5);
+      margin-bottom: 12px;
+    }
+
+    .slider {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      outline: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+    }
+
+    .slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #5865f2;
+      cursor: pointer;
+    }
+
+    .slider-value {
+      font-size: 14px;
+      color: #5865f2;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+
+    .toggle-switch {
+      width: 52px;
+      height: 28px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .toggle-switch.active {
+      background: #5865f2;
+    }
+
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: white;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.2s ease;
+    }
+
+    .toggle-switch.active::after {
+      transform: translateX(24px);
+    }
+
+    .input-field {
+      width: 100%;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      color: white;
+      font-size: 13px;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: #5865f2;
+    }
+
+    .btn-secondary {
+      padding: 8px 16px;
+      background: rgba(40, 45, 65, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.7);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-top: 10px;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(50, 55, 75, 0.8);
+      color: white;
+    }
+
+    /* Mods */
+    .mods-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 10px;
+    }
+
+    .search-input {
+      width: 300px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      color: white;
+      font-size: 14px;
+    }
+
+    .mods-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .mod-card {
+      background: rgba(30, 35, 50, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: grab;
+      transition: all 0.2s ease;
+    }
+
+    .mod-card:hover {
+      background: rgba(40, 45, 65, 0.7);
+      transform: translateY(-2px);
+    }
+
+    .mod-name {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .small-toggle {
+      width: 40px;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 11px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .small-toggle.active {
+      background: #5865f2;
+    }
+
+    .small-toggle::after {
+      content: '';
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: white;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.2s ease;
+    }
+
+    .small-toggle.active::after {
+      transform: translateX(18px);
+    }
+
+    /* Console */
+    .console-box {
+      background: rgba(10, 12, 18, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 20px;
+      height: 500px;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.8);
+      line-height: 1.6;
+    }
+
+    .console-line {
+      margin-bottom: 4px;
+    }
+
+    .section-title {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 24px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px;
+      color: rgba(255, 255, 255, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="account-dropdown" onclick="toggleAccountMenu()">
+      <img class="account-avatar" id="account-avatar" src="https://crafatar.com/avatars/8667ba71b85a4004af54457a9734eed7?size=32" alt="Avatar">
+      <span class="account-name" id="account-name">Loading...</span>
+      <span class="dropdown-arrow">▼</span>
+      <div class="dropdown-menu" id="account-menu">
+        <div class="dropdown-item" onclick="window.api.addAccount()">Switch Account</div>
+        <div class="dropdown-item" onclick="window.api.addAccount()">Add Account</div>
+        <div class="dropdown-item" onclick="window.api.logout()">Logout</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="logo">DuckClient</div>
+    <div class="nav-item active" onclick="switchTab('home')">Home</div>
+    <div class="nav-item" onclick="switchTab('mods')">Mods</div>
+    <div class="nav-item" onclick="switchTab('settings')">Settings</div>
+    <div class="nav-item" onclick="switchTab('console')">Console</div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    
+    <!-- HOME TAB -->
+    <div class="tab-panel active" id="home-tab">
+      <h1 class="section-title">Quick Launch</h1>
+      <div class="home-grid">
+        <div class="profile-card">
+          <div class="skin-viewer" id="skin-viewer">
+            <canvas id="skin-canvas"></canvas>
+          </div>
+          <div class="username" id="profile-username">DuckGod14</div>
+          <div class="user-stats" id="user-stats">Last played: Never</div>
+        </div>
+        
+        <div class="launch-section">
+          <div class="version-selector">
+            <div class="selector-label">Select Version</div>
+            <select class="version-dropdown" id="version-select">
+              <option value="1.8.9">Minecraft 1.8.9 - PvP</option>
+              <option value="1.12.2">Minecraft 1.12.2 - Modded</option>
+              <option value="1.16.5">Minecraft 1.16.5 - Nether</option>
+              <option value="1.19.4">Minecraft 1.19.4 - Wild Update</option>
+              <option value="1.20.1">Minecraft 1.20.1 - Latest</option>
+            </select>
+            <button class="play-button" onclick="window.api.play()" style="margin-top: 16px;">Launch Game</button>
+          </div>
+
+          <div class="server-quick-launch">
+            <div class="selector-label">Quick Connect</div>
+            <div class="server-grid">
+              <div class="server-btn" onclick="connectServer('hypixel.net')">
+                <div class="server-name">Hypixel</div>
+                <div class="server-status">hypixel.net</div>
+              </div>
+              <div class="server-btn" onclick="connectServer('anticheat-test.com')">
+                <div class="server-name">AC Test</div>
+                <div class="server-status">anticheat-test.com</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODS TAB -->
+    <div class="tab-panel" id="mods-tab">
+      <div class="mods-header">
+        <h1 class="section-title">Mods Manager</h1>
+        <div class="search-box">
+          <input type="text" class="search-input" placeholder="Search mods..." id="mod-search" oninput="searchMods()">
+          <button class="btn-secondary" onclick="window.api.openModsFolder()">Open Folder</button>
+          <button class="btn-secondary" onclick="loadMods()">Refresh</button>
+        </div>
+      </div>
+      <div class="mods-grid" id="mods-list">
+        <div class="empty-state">No mods found</div>
+      </div>
+    </div>
+
+    <!-- SETTINGS TAB -->
+    <div class="tab-panel" id="settings-tab">
+      <h1 class="section-title">Game Settings</h1>
+      <div class="settings-grid">
+        <div class="setting-card">
+          <div class="setting-header">
+            <div class="setting-label">RAM Allocation</div>
+          </div>
+          <div class="setting-description">Memory allocated to Minecraft</div>
+          <input type="range" class="slider" min="2" max="16" value="4" id="ram-slider">
+          <div class="slider-value"><span id="ram-value">4</span> GB</div>
+        </div>
+        <div class="setting-card">
+          <div class="setting-header">
+            <div class="setting-label">Window Width</div>
+          </div>
+          <div class="setting-description">Game window width</div>
+          <input type="range" class="slider" min="800" max="1920" step="10" value="1280" id="width-slider">
+          <div class="slider-value"><span id="width-value">1280</span> px</div>
+        </div>
+        <div class="setting-card">
+          <div class="setting-header">
+            <div class="setting-label">Window Height</div>
+          </div>
+          <div class="setting-description">Game window height</div>
+          <input type="range" class="slider" min="600" max="1080" step="10" value="720" id="height-slider">
+          <div class="slider-value"><span id="height-value">720</span> px</div>
+        </div>
+        <div class="setting-card">
+          <div class="setting-header">
+            <div class="setting-label">Fullscreen</div>
+            <div class="toggle-switch" id="fullscreen-toggle" onclick="toggleSetting('fullscreen', this)"></div>
+          </div>
+          <div class="setting-description">Launch in fullscreen mode</div>
+        </div>
+        <div class="setting-card">
+          <div class="setting-header">
+            <div class="setting-label">Java Path</div>
+          </div>
+          <div class="setting-description">Custom Java installation</div>
+          <input type="text" class="input-field" id="java-path" placeholder="Auto-detect">
+          <button class="btn-secondary" onclick="browseJava()">Browse</button>
+        </div>
+        <div class="setting-card">
+          <div class="setting-header">
+            <div class="setting-label">JVM Arguments</div>
+          </div>
+          <div class="setting-description">Advanced launch arguments</div>
+          <input type="text" class="input-field" id="jvm-args" placeholder="-XX:+UnlockExperimentalVMOptions">
+        </div>
+        <div class="setting-card">
+          <div class="setting-header">
+            <div class="setting-label">Discord Rich Presence</div>
+            <div class="toggle-switch active" id="discord-toggle" onclick="toggleSetting('discordRPC', this)"></div>
+          </div>
+          <div class="setting-description">Show playing status on Discord</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONSOLE TAB -->
+    <div class="tab-panel" id="console-tab">
+      <h1 class="section-title">Console / Logs</h1>
+      <div class="console-box" id="console-output">
+        <div class="console-line">[DuckClient] Launcher initialized</div>
+        <div class="console-line">[DuckClient] Ready to launch</div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // Account dropdown
+    function toggleAccountMenu() {
+      const menu = document.getElementById('account-menu');
+      const dropdown = document.querySelector('.account-dropdown');
+      menu.classList.toggle('show');
+      dropdown.classList.toggle('open');
+    }
+
+    // Close dropdown when clicking outside
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.account-dropdown')) {
+        document.getElementById('account-menu').classList.remove('show');
+        document.querySelector('.account-dropdown').classList.remove('open');
+      }
+    });
+
+    // Tab switching
+    function switchTab(tabName) {
+      document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+      event.target.classList.add('active');
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(tabName + '-tab').classList.add('active');
+      if (tabName === 'mods') loadMods();
+    }
+
+    // Load user data
+    async function loadUserData() {
+      const account = await window.api.getAccount();
+      if (account) {
+        document.getElementById('account-name').textContent = account.username;
+        document.getElementById('profile-username').textContent = account.username;
+        document.getElementById('account-avatar').src = `https://crafatar.com/avatars/${account.uuid}?size=32`;
+        init3DSkin(account.username);
+      }
+    }
+
+    // 3D Skin Viewer
+    let scene, camera, renderer, skinMesh;
+    function init3DSkin(username) {
+      const container = document.getElementById('skin-viewer');
+      const canvas = document.getElementById('skin-canvas');
+      
+      scene = new THREE.Scene();
+      scene.background = null;
+      
+      camera = new THREE.PerspectiveCamera(50, container.offsetWidth / container.offsetHeight, 0.1, 1000);
+      camera.position.set(0, 0, 30);
+      
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setSize(container.offsetWidth, container.offsetHeight);
+      
+      const light = new THREE.AmbientLight(0xffffff, 0.8);
+      scene.add(light);
+      
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.5);
+      dirLight.position.set(5, 5, 5);
+      scene.add(dirLight);
+      
+      const textureLoader = new THREE.TextureLoader();
+      textureLoader.load(`https://crafatar.com/skins/${username}`, (texture) => {
+        texture.magFilter = THREE.NearestFilter;
+        texture.minFilter = THREE.NearestFilter;
+        
+        const material = new THREE.MeshLambertMaterial({ map: texture });
+        
+        const geometry = new THREE.BoxGeometry(8, 8, 8);
+        skinMesh = new THREE.Mesh(geometry, material);
+        scene.add(skinMesh);
+        
+        const bodyGeometry = new THREE.BoxGeometry(8, 12, 4);
+        const body = new THREE.Mesh(bodyGeometry, material);
+        body.position.y = -10;
+        scene.add(body);
+        
+        animate();
+      });
+      
+      let isDragging = false;
+      let previousMousePosition = { x: 0, y: 0 };
+      
+      container.addEventListener('mousedown', () => { isDragging = true; });
+      container.addEventListener('mouseup', () => { isDragging = false; });
+      container.addEventListener('mousemove', (e) => {
+        if (isDragging && skinMesh) {
+          const deltaMove = {
+            x: e.offsetX - previousMousePosition.x,
+            y: e.offsetY - previousMousePosition.y
+          };
+          skinMesh.rotation.y += deltaMove.x * 0.01;
+          skinMesh.rotation.x += deltaMove.y * 0.01;
+        }
+        previousMousePosition = { x: e.offsetX, y: e.offsetY };
+      });
+    }
+    
+    function animate() {
+      requestAnimationFrame(animate);
+      if (skinMesh) {
+        skinMesh.rotation.y += 0.005;
+      }
+      renderer.render(scene, camera);
+    }
+
+    // Settings
+    async function loadSettings() {
+      const s = await window.api.getSettings();
+      document.getElementById('ram-slider').value = s.ram || 4;
+      document.getElementById('ram-value').textContent = s.ram || 4;
+      document.getElementById('width-slider').value = s.width || 1280;
+      document.getElementById('width-value').textContent = s.width || 1280;
+      document.getElementById('height-slider').value = s.height || 720;
+      document.getElementById('height-value').textContent = s.height || 720;
+      if (s.fullscreen) document.getElementById('fullscreen-toggle').classList.add('active');
+      if (s.javaPath) document.getElementById('java-path').value = s.javaPath;
+      if (s.jvmArgs) document.getElementById('jvm-args').value = s.jvmArgs;
+      if (s.discordRPC !== false) document.getElementById('discord-toggle').classList.add('active');
+      
+      if (s.lastPlayed) {
+        const timeSince = Math.floor((Date.now() - s.lastPlayed) / 1000 / 60);
+        const text = timeSince < 1 ? 'Just now' : timeSince < 60 ? `${timeSince}m ago` : `${Math.floor(timeSince / 60)}h ago`;
+        document.getElementById('user-stats').textContent = `Last played: ${text}`;
+      }
+    }
+
+    function toggleSetting(key, el) {
+      el.classList.toggle('active');
+      window.api.saveSetting(key, el.classList.contains('active'));
+    }
+
+    ['ram', 'width', 'height'].forEach(name => {
+      const slider = document.getElementById(name + '-slider');
+      const value = document.getElementById(name + '-value');
+      slider.oninput = e => value.textContent = e.target.value;
+      slider.onchange = e => window.api.saveSetting(name, parseInt(e.target.value));
+    });
+
+    document.getElementById('java-path').onchange = e => window.api.saveSetting('javaPath', e.target.value);
+    document.getElementById('jvm-args').onchange = e => window.api.saveSetting('jvmArgs', e.target.value);
+    document.getElementById('version-select').onchange = e => window.api.saveSetting('selectedVersion', e.target.value);
+
+    async function browseJava() {
+      const path = await window.api.browseFile();
+      if (path) {
+        document.getElementById('java-path').value = path;
+        window.api.saveSetting('javaPath', path);
+      }
+    }
+
+    // Server Quick Connect
+    function connectServer(address) {
+      window.api.connectToServer(address);
+      logToConsole(`[DuckClient] Connecting to ${address}...`);
+    }
+
+    // Mods
+    let allMods = [];
+    async function loadMods() {
+      allMods = await window.api.getMods();
+      displayMods(allMods);
+    }
+
+    function displayMods(mods) {
+      const list = document.getElementById('mods-list');
+      if (mods.length === 0) {
+        list.innerHTML = '<div class="empty-state">No mods found</div>';
+        return;
+      }
+      list.innerHTML = mods.map(m => `
+        <div class="mod-card" draggable="true">
+          <div class="mod-name">${m.name}</div>
+          <div class="small-toggle ${m.enabled ? 'active' : ''}" onclick="toggleMod('${m.name}', this)"></div>
+        </div>
+      `).join('');
+    }
+
+    function searchMods() {
+      const query = document.getElementById('mod-search').value.toLowerCase();
+      const filtered = allMods.filter(m => m.name.toLowerCase().includes(query));
+      displayMods(filtered);
+    }
+
+    async function toggleMod(name, el) {
+      el.classList.toggle('active');
+      await window.api.toggleMod(name, el.classList.contains('active'));
+      logToConsole(`[Mods] ${el.classList.contains('active') ? 'Enabled' : 'Disabled'} ${name}`);
+    }
+
+    // Console
+    function logToConsole(message) {
+      const console = document.getElementById('console-output');
+      const line = document.createElement('div');
+      line.className = 'console-line';
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      console.appendChild(line);
+      console.scrollTop = console.scrollHeight;
+    }
+
+    // Listen for game logs
+    window.api.onGameLog((log) => {
+      logToConsole(log);
+    });
+
+    // Initialize
+    window.addEventListener('DOMContentLoaded', () => {
+      loadUserData();
+      loadSettings();
+      loadMods();
+      logToConsole('[DuckClient] Launcher ready');
+    });
+  </script>
+</body>
+</html>
