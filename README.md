@@ -1,2 +1,2 @@
 # McLauncher
-Lunar but better!
+**Lunar but better!**
